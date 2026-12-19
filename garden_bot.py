@@ -109,7 +109,21 @@ async def get_number(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 (20, 420), f"#{number}",
                 fontsize=10, fontname="helv", color=(1, 1, 1)
             )
-            doc.save(output_path, incremental=False)
+            doc.save(
+
+    output_path,
+
+    incremental=False,
+
+    garbage=4,
+
+    deflate=True,
+
+    deflate_images=True,
+
+    deflate_fonts=True
+
+)
 
     except Exception:
         logging.exception("Не удалось сформировать PDF")
