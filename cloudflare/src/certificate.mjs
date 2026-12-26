@@ -25,9 +25,16 @@ export function makeCertificate(template, meta, {sum, number, date}) {
   const bytes = new Uint8Array(template.slice(0));
   const encoder = new TextEncoder();
   for (const [name,value] of Object.entries({sum,date,number: "#" + number})) {
-    const {offset,length,marker} = meta.fields[name];
+    const {offset,length,marker,xOffset,center,size} = meta.fields[name];
     const expected = encoder.encode(hex(marker));
     if (!expected.every((byte,i)=>bytes[offset+i]===byte)) throw new Error("PDF template field mismatch");
+    if (xOffset !== undefined) {
+      let width=0;
+      for (const ch of value) width+=meta.widths[ch]*size;
+      const x=Math.round(center-width/2);
+      if (!(x>=100 && x<=999)) throw new Error("Invalid field position");
+      bytes.set(encoder.encode(String(x)),xOffset);
+    }
     bytes.set(encoder.encode(hex(value.padEnd(length," "))), offset);
   }
   return bytes;

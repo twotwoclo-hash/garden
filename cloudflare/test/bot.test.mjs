@@ -42,6 +42,21 @@ test("Conversation including validation, generated PDF, filename and cancel",asy
   if(process.env.TEST_PDF) await writeFile(process.env.TEST_PDF,pdf);
   await handle("/cert"); await handle("/cancel"); assert.deepEqual(state,{});
 });
+test("Baskerville fields fit their lines and preserve PDF offsets",()=>{
+  for(const sum of ["0","1111","5000","000000000000"]){
+    const date="20.08.2028";
+    const bytes=Buffer.from(makeCertificate(template,meta,{sum,date,number:"0123456789".repeat(2)+"0123"}));
+    assert.equal(bytes.length,meta.bytes);
+    for(const [key,text,left,right] of [["sum",sum,93,285],["date",date,150,285]]){
+      const {xOffset,size}=meta.fields[key];
+      const x=Number(bytes.toString("ascii",xOffset,xOffset+3));
+      const width=[...text].reduce((w,c)=>w+meta.widths[c]*size,0);
+      assert.ok(x>=left && x+width<=right);
+      assert.ok(Math.abs(x+width/2-(left+right)/2)<=0.51);
+      assert.equal(bytes.toString("ascii",xOffset-8,xOffset),"1 0 0 1 ");
+    }
+  }
+});
 test("Allowlist rejects external users and preserves template",async()=>{
   let messages=[];
   const state=await handleUpdate({...env,ALLOWED_USER_IDS:"7,8"},update("/cert"),{},template,meta,async(e,m,b)=>messages.push(b.text));

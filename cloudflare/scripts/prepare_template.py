@@ -1,7 +1,11 @@
-"""One-time/offline PDF prep. Run from repo root: python cloudflare/scripts/prepare_template.py"""
+"""Offline PDF prep. Pass the path to Baskerville10Pro.ttf as the first argument."""
 from pathlib import Path
+import io
 import json
+import sys
 import fitz
+from fontTools import subset
+from fontTools.ttLib import TTFont
 
 ROOT = Path(__file__).resolve().parents[2]
 source = ROOT / "sert_temp.pdf"
@@ -12,6 +16,17 @@ markers = {
     "date": ("97.83.4621", (180, 285), 20),
     "number": ("#685134972605813497265013", (20, 420), 10),
 }
+font = TTFont(sys.argv[1])
+chars = "0123456789.# "
+cmap = font.getBestCmap()
+if font["name"].getDebugName(6) != "Baskerville10Pro" or any(ord(c) not in cmap for c in chars):
+    raise ValueError("Expected Baskerville10Pro with all certificate characters")
+widths = {c: font["hmtx"][cmap[ord(c)]][0] / font["head"].unitsPerEm for c in chars}
+sub = subset.Subsetter()
+sub.populate(text=chars)
+sub.subset(font)
+buf = io.BytesIO()
+font.save(buf)
 with fitz.open(source) as doc:
     if doc.page_count != 2:
         raise ValueError("Expected the original 2-page certificate")
@@ -27,8 +42,9 @@ with fitz.open(source) as doc:
             doc.xref_set_key(xref, "Filter", "/DCTDecode")
             doc.xref_set_key(xref, "DecodeParms", "null")
     page = doc[1]
+    page.insert_font(fontname="BaskervilleFields", fontbuffer=buf.getvalue(), set_simple=True)
     for marker, xy, size in markers.values():
-        page.insert_text(xy, marker, fontsize=size, fontname="helv", color=(1,1,1))
+        page.insert_text(xy, marker, fontsize=size, fontname="BaskervilleFields", color=(1,1,1))
         xref = page.get_contents()[-1]
         doc.update_stream(xref, doc.xref_stream(xref), compress=False)
     doc.save(out, garbage=4, deflate_images=True, deflate_fonts=True, clean=False)
@@ -39,5 +55,10 @@ for name, (marker, _, _) in markers.items():
     p = raw.index(needle)
     assert raw.count(needle) == 1, name
     fields[name] = {"offset": p, "length": len(marker), "marker": marker}
-meta.write_text(json.dumps({"bytes": len(raw), "fields": fields}, indent=2) + "\n")
+    if name in ("sum", "date"):
+        # Three ASCII digits for the x coordinate, before the marker in this text matrix.
+        x = markers[name][1][0]
+        pos = raw.rindex(f"1 0 0 1 {x} ".encode(), 0, p) + len(b"1 0 0 1 ")
+        fields[name].update(xOffset=pos, center=189 if name == "sum" else 217.5, size=markers[name][2])
+meta.write_text(json.dumps({"bytes": len(raw), "fields": fields, "widths": widths}, indent=2) + "\n")
 print(f"Prepared PDF: {len(raw):,} bytes")

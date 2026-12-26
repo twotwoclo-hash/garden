@@ -83,13 +83,13 @@ Remove-Item Env:WEBHOOK_SECRET
 Готовый `assets/certificate.pdf` и `src/template-meta.json` уже входят в поставку. Для обновления шаблона положить новый `sert_temp.pdf` в корень репозитория и выполнить из корня:
 
 ```powershell
-python -m pip install "PyMuPDF==1.26.6"
-python cloudflare/scripts/prepare_template.py
+python -m pip install "PyMuPDF==1.26.6" fonttools
+python cloudflare/scripts/prepare_template.py "C:\Fonts\Baskerville10Pro.ttf"
 cd cloudflare
 npm test
 npx wrangler deploy
 ```
-Python/PyMuPDF используются только при подготовке шаблона, не на Cloudflare. Если новый дизайн/размер поля отличается, обновить координаты в скрипте и визуально проверить пробный PDF до развёртывания.
+Укажите свой путь к Baskerville10Pro.ttf. Полный файл нужен только при подготовке шаблона. В PDF встроены цифры, пробел, точка и знак #. Номинал и дата центрируются по ширине символов. Если дизайн изменится, обновите координаты и центры полей в скрипте и проверьте пробный PDF.
 
 ## Проверки
 
