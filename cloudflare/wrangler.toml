@@ -1,0 +1,17 @@
+name = "garden-certificates"
+main = "src/index.mjs"
+compatibility_date = "2026-12-26"
+workers_dev = true
+
+[[rules]]
+type = "Data"
+globs = ["**/*.pdf"]
+fallthrough = true
+
+[[durable_objects.bindings]]
+name = "CONVERSATIONS"
+class_name = "Conversation"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Conversation"]
