@@ -1,6 +1,7 @@
 import template from "../assets/certificate.pdf";
 import meta from "./template-meta.json";
-import {authorized,handleUpdate,ok} from "./bot.mjs";
+import {authorized,ok} from "./bot.mjs";
+import {processUpdate} from "./access.mjs";
 
 export default {
   async fetch(request,env) {
@@ -10,9 +11,12 @@ export default {
     if (request.method!=="POST") return new Response("Method not allowed",{status:405});
     if (!authorized(env,request)) return new Response("Unauthorized",{status:401});
     try {
-      const update=await request.json(), m=update.message;
-      if (!m || !m.chat || !m.from || !Number.isSafeInteger(update.update_id)) return ok();
-      const id=env.CONVERSATIONS.idFromName(`${m.chat.id}:${m.from.id}`);
+      const update=await request.json(), q=update.callback_query;
+      const m=q ? q.message : update.message, user=q ? q.from : m?.from;
+      if (m?.chat?.type!=="private" || !Number.isSafeInteger(user?.id) ||
+          user.id!==m.chat.id || !Number.isSafeInteger(update.update_id)) return ok();
+      // Serialize approval and certificate operations in one restaurant registry.
+      const id=env.CONVERSATIONS.idFromName("garden-access-v1");
       return await env.CONVERSATIONS.get(id).fetch("https://conversation.internal/update",{
         method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(update)
       });
@@ -43,12 +47,7 @@ export class Conversation {
     }
   }
   async process(update) {
-    const record=(await this.ctx.storage.get("conversation")) || {state:{},recent:[]};
-    if (record.recent.includes(update.update_id)) return ok();
-    const state=await handleUpdate(this.env,update,record.state,template,meta);
-    await this.ctx.storage.put("conversation",{
-      state,recent:[...record.recent,update.update_id].slice(-64)
-    });
+    await processUpdate(this.ctx.storage,this.env,update,template,meta);
     return ok();
   }
 }

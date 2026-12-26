@@ -26,7 +26,7 @@ try{
     if(!health.ok||(await health.text()).trim()!=="OK")throw Error("Worker health check failed");
     const probe=await fetch(target,{method:"POST",headers:{"content-type":"application/json","X-Telegram-Bot-Api-Secret-Token":secret},body:"{}"});
     if(!probe.ok)throw Error("Webhook secret/route check failed; no webhook changes made");
-    await api("setWebhook",{url:target.href,secret_token:secret,max_connections:1,drop_pending_updates:false,allowed_updates:["message"]});
+    await api("setWebhook",{url:target.href,secret_token:secret,max_connections:1,drop_pending_updates:false,allowed_updates:["message","callback_query"]});
     const info=await api("getWebhookInfo");
     if(info.url!==target.href)throw Error("Webhook URL not confirmed");
     console.log("Telegram webhook successfully updated.");
